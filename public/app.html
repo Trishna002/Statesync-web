@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>StateSync: websites that resume themselves</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="/theme.js"></script>
+    <style>
+        :root {
+            --bg: #eef1f5;
+            --panel: #fff;
+            --ink: #1c2530;
+            --mute: #667385;
+            --line: #d9dfe7;
+            --acc: #2f5bea;
+            --ok: #1e9e78;
+            --q: #e0a100;
+            --bad: #d4493f;
+            --tint: #eaf0ff;
+            --warn: #fff6dc;
+            box-sizing: border-box;
+            padding-top: env(safe-area-inset-top,0px);
+            padding-bottom: env(safe-area-inset-bottom,0px);
+        }
+
+        @media (prefers-color-scheme:dark) {
+            :root:not([data-theme="light"]) {
+                color-scheme: dark;
+                --bg: #10151c;
+                --panel: #18202a;
+                --ink: #e8edf3;
+                --mute: #8d9aac;
+                --line: #2a3441;
+                --acc: #6b8cff;
+                --tint: #1d2a48;
+                --warn: #33290f;
+            }
+        }
+
+        :root[data-theme="dark"] {
+            color-scheme: dark;
+            --bg: #10151c;
+            --panel: #18202a;
+            --ink: #e8edf3;
+            --mute: #8d9aac;
+            --line: #2a3441;
+            --acc: #6b8cff;
+            --tint: #1d2a48;
+            --warn: #33290f;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-padding-top: env(safe-area-inset-top,0px);
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--ink);
+            font: 15px/1.5 Figtree,system-ui,sans-serif;
+        }
+
+        .wrap {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 36px 20px 64px;
+        }
+
+        h1 {
+            font: 700 clamp(32px,5.4vw,58px)/1.04 "Bricolage Grotesque",system-ui,sans-serif;
+            letter-spacing: -.025em;
+            margin: 0 0 14px;
+            max-width: 16em;
+        }
+
+        .sub {
+            max-width: 58ch;
+            color: var(--mute);
+            margin: 0 0 22px;
+            font-size: 16px;
+        }
+
+        .bar {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+
+        .cloud {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 99px;
+            padding: 7px 15px 7px 11px;
+            font-weight: 500;
+        }
+
+        .cloud i {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--ok);
+        }
+
+        .cloud.pulse i {
+            animation: p .7s ease-out;
+        }
+
+        @keyframes p {
+            0% {
+                box-shadow: 0 0 0 0 var(--ok);
+            }
+            100% {
+                box-shadow: 0 0 0 12px transparent;
+            }
+        }
+
+        .bar span {
+            color: var(--mute);
+            font-size: 13px;
+        }
+
+        .dev {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+
+        .dev.tab {
+            border-radius: 30px;
+            border: 6px solid var(--line);
+        }
+
+        .dh {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .dh small {
+            margin-left: 8px;
+            color: var(--mute);
+            background: var(--bg);
+            border-radius: 6px;
+            padding: 2px 8px;
+            font-size: 12px;
+        }
+
+        .ctl {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        button {
+            font: inherit;
+            cursor: pointer;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            color: var(--ink);
+            border-radius: 8px;
+            padding: 6px 12px;
+        }
+
+        button: hover {
+            border-color: var(--acc);
+        }
+
+        button: disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
+
+        button: focus-visible,
+        input: focus-visible,
+        select: focus-visible,
+        textarea: focus-visible {
+            outline: 2px solid var(--acc);
+            outline-offset: 2px;
+        }
+
+        .pri {
+            background: var(--acc);
+            border-color: var(--acc);
+            color: #fff;
+            font-weight: 600;
+        }
+
+        .ghost {
+            font-size: 12px;
+            color: var(--mute);
+            padding: 4px 9px;
+        }
+
+        .sw {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 13px;
+            color: var(--mute);
+            cursor: pointer;
+            position: relative;
+        }
+
+        .sw input {
+            position: absolute;
+            opacity: 0;
+            width: 1px;
+            height: 1px;
+        }
+
+        .sw i {
+            width: 34px;
+            height: 20px;
+            border-radius: 99px;
+            background: var(--bad);
+            position: relative;
+            transition: .2s;
+        }
+
+        .sw i:after {
+            content: "";
+            position: absolute;
+            top: 3px;
+            left: 3px;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: #fff;
+            transition: .2s;
+        }
+
+        .sw input:checked+i {
+            background: var(--ok);
+        }
+
+        .sw input:checked+i:after {
+            transform: translateX(14px);
+        }
+
+        .sw input:focus-visible+i {
+            outline: 2px solid var(--acc);
+            outline-offset: 2px;
+        }
+
+        .db {
+            padding: 14px 16px 0;
+            min-height: 440px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .empty {
+            margin: auto;
+            text-align: center;
+            max-width: 30ch;
+            padding: 40px 0;
+        }
+
+        .empty h3 {
+            font: 700 22px "Bricolage Grotesque",system-ui,sans-serif;
+            margin: 8px 0;
+        }
+
+        .empty p {
+            color: var(--mute);
+            margin: 0 0 16px;
+        }
+
+        .ban {
+            display: flex;
+            gap: 10px;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: var(--tint);
+            border: 1px solid var(--acc);
+            font-size: 14px;
+        }
+
+        .ban.ok {
+            background: color-mix(in srgb,var(--ok) 14%,var(--panel));
+            border-color: var(--ok);
+        }
+
+        .ban button {
+            border: 0;
+            background: none;
+            padding: 0 4px;
+            color: var(--mute);
+        }
+
+        .conf {
+            border-radius: 10px;
+            padding: 10px 12px;
+            background: var(--warn);
+            border: 1px solid var(--q);
+            font-size: 14px;
+        }
+
+        .conf p {
+            margin: 4px 0;
+        }
+
+        .conf code {
+            background: var(--panel);
+            padding: 1px 6px;
+            border-radius: 5px;
+        }
+
+        .conf button {
+            margin: 4px 6px 0 0;
+            font-size: 13px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 4px;
+            background: var(--bg);
+            padding: 3px;
+            border-radius: 10px;
+            align-self: flex-start;
+        }
+
+        .tabs button {
+            border: 0;
+            background: none;
+            color: var(--mute);
+        }
+
+        .tabs .on {
+            background: var(--panel);
+            color: var(--ink);
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0,0,0,.12);
+        }
+
+        .steps {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .steps button {
+            display: flex;
+            gap: 7px;
+            align-items: center;
+            padding: 5px 11px 5px 6px;
+            border-radius: 99px;
+            color: var(--mute);
+        }
+
+        .steps i {
+            font-style: normal;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--bg);
+            display: grid;
+            place-items: center;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .steps .on {
+            border-color: var(--acc);
+            color: var(--ink);
+            font-weight: 600;
+        }
+
+        .steps .on i {
+            background: var(--acc);
+            color: #fff;
+        }
+
+        .steps .done i {
+            background: var(--ok);
+            color: #fff;
+        }
+
+        label {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        label em {
+            font-weight: 400;
+            color: var(--mute);
+            font-style: normal;
+        }
+
+        input[type=text],
+        select,
+        textarea {
+            font: inherit;
+            color: var(--ink);
+            background: var(--bg);
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 8px 10px;
+            width: 100%;
+        }
+
+        textarea {
+            resize: vertical;
+        }
+
+        input[type=range] {
+            width: 100%;
+            accent-color: var(--acc);
+        }
+
+        .chips {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .chips button {
+            border-radius: 99px;
+        }
+
+        .chips .on {
+            background: var(--acc);
+            border-color: var(--acc);
+            color: #fff;
+        }
+
+        .sws {
+            display: flex;
+            gap: 10px;
+        }
+
+        .sws button {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            padding: 0;
+            border: 3px solid var(--panel);
+            box-shadow: 0 0 0 1px var(--line);
+        }
+
+        .sws .on {
+            box-shadow: 0 0 0 2px var(--ink);
+        }
+
+        .calc {
+            background: var(--bg);
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-size: 14px;
+            color: var(--mute);
+        }
+
+        .calc b {
+            color: var(--ink);
+        }
+
+        .pub {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .pub div {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            padding: 8px 12px;
+        }
+
+        .pub .d {
+            border-color: var(--ok);
+        }
+
+        .pub small {
+            color: var(--mute);
+        }
+
+        .prev {
+            border-radius: 12px;
+            padding: 16px;
+            background: var(--bg);
+            border-top: 4px solid var(--a);
+        }
+
+        .prev h4 {
+            font: 700 20px "Bricolage Grotesque",system-ui,sans-serif;
+            margin: 0;
+        }
+
+        .prev small {
+            color: var(--mute);
+        }
+
+        .tiles {
+            display: grid;
+            grid-template-columns: repeat(auto-fill,minmax(110px,1fr));
+            gap: 10px;
+            margin-top: 12px;
+        }
+
+        .tile {
+            background: var(--panel);
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid var(--line);
+        }
+
+        .tile span {
+            display: block;
+            color: var(--mute);
+            font-size: 12px;
+        }
+
+        .tile b {
+            font-size: 18px;
+            color: var(--a);
+        }
+
+        .foot {
+            margin: auto -16px 0;
+            padding: 10px 16px;
+            border-top: 1px solid var(--line);
+            font-size: 13px;
+            color: var(--mute);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dot {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: var(--ok);
+        }
+
+        .dot.q {
+            background: var(--q);
+        }
+
+        .dot.off {
+            background: var(--bad);
+        }
+
+        .lower {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 22px;
+        }
+
+        .card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 18px 20px;
+        }
+
+        .card h2 {
+            font: 700 20px "Bricolage Grotesque",system-ui,sans-serif;
+            margin: 0 0 10px;
+        }
+
+        .card ol {
+            margin: 0;
+            padding-left: 20px;
+            color: var(--mute);
+        }
+
+        .card li {
+            margin-bottom: 7px;
+        }
+
+        .card li b {
+            color: var(--ink);
+            font-weight: 600;
+        }
+
+        .log {
+            max-height: 230px;
+            overflow: auto;
+            font-size: 13px;
+        }
+
+        .log div {
+            display: flex;
+            gap: 10px;
+            padding: 4px 0;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .log time {
+            color: var(--mute);
+            min-width: 62px;
+        }
+
+        .log b {
+            min-width: 20px;
+        }
+
+        .note {
+            color: var(--mute);
+            font-size: 13px;
+            margin-top: 18px;
+            max-width: 80ch;
+        }
+
+        @media (max-width:900px) {
+            .devs,
+            .lower {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (prefers-reduced-motion:reduce) {
+            * {
+                animation: none!important;
+                transition: none!important;
+            }
+        }
+
+        .main {
+            display: grid;
+            grid-template-columns: minmax(0,1.6fr) minmax(0,1fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        .side {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .join {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .join .card {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .dv {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--line);
+        }
+
+        .dv span {
+            margin-left: auto;
+            color: var(--mute);
+            font-size: 13px;
+        }
+
+        .code {
+            font: 600 15px ui-monospace,Menlo,monospace;
+            background: var(--bg);
+            padding: 3px 9px;
+            border-radius: 6px;
+            user-select: all;
+        }
+
+        .title {
+            font: 700 26px "Bricolage Grotesque",system-ui,sans-serif;
+            margin: 0;
+        }
+
+        .pill {
+            background: var(--bg);
+            border-radius: 6px;
+            padding: 2px 9px;
+            font-size: 13px;
+            color: var(--mute);
+        }
+
+        fieldset {
+            border: 0;
+            padding: 0;
+            margin: 0;
+            display: contents;
+        }
+
+        @media (max-width:900px) {
+            .main,
+            .join {
+                grid-template-columns: 1fr;
+            }
+        }
+
+    </style>
+</head>
+<body>
+    <div class="wrap" id="app"></div>
+    <script src="/engine.js"></script>
+    <script>
+            const $ = s => document.querySelector(s),
+                J = JSON.stringify,
+                esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const K = 'statesync-session-v1',
+                STG = ['Data', 'Widgets', 'Style', 'Publish'],
+                PUB = ['Validate data', 'Build bundle', 'Go live'],
+                COL = ['#2f5bea', '#1e9e78', '#d4493f', '#8a5cf6', '#1c2530'];
+            let ST = { sess: null, fields: {}, pend: {}, conf: [], banner: null };
+            try {
+                ST = { ...ST, ...JSON.parse(localStorage.getItem(K) || '{}') };
+            }
+            catch (e) {
+            }
+            let ES = null,
+                sim = false,
+                conn = false,
+                devices = [],
+                hist = [],
+                codes = null,
+                last = '',
+                toast = '',
+                first = true,
+                ft,
+                rt;
+            const save = () => {
+                try {
+                    localStorage.setItem(K, J(ST));
+                }
+                catch (e) {
+                }
+            };
+            const g = k => ST.pend[k] ? ST.pend[k].x : (ST.fields[k] ? ST.fields[k].x : E.DEF[k]),
+                role = () => ST.sess && ST.sess.role,
+                can = () => role() !== 'viewer';
+            const nameOf = id => (devices.find(d => d.id === id) || {}).name || 'another device';
+            const ago = t => {
+                const m = Math.round((Date.now() - t) / 6e4);
+                return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' days ago';
+            };
+            async function api(p, body) {
+                if (sim) {
+                    throw new Error('offline');
+                }
+                const r = await fetch(p + '?token=' + (ST.sess ? ST.sess.token : ''), body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: J(body) } : {});
+                const j = await r.json().catch(() => ({}));
+                if (!r.ok) {
+                    const e = new Error(j.error || r.status);
+                    e.status = r.status;
+                    throw e;
+                }
+                return j;
+            }
+            function absorb(f) {
+                for (const k in f) {
+                    if (ST.pend[k]) {
+                        continue;
+                    }
+                    ST.fields[k] = f[k];
+                    if (f[k].hlc > last) {
+                        last = f[k].hlc;
+                    }
+                }
+            }
+            function desc() {
+                const st = g('stage'),
+                    n = Object.keys(E.WIDGETS).filter(w => g('w.' + w)).length,
+                    p = g('pub');
+                return `You were editing “${g('title')}” at step ${st + 1} of 4 (${STG[st]}), with ${n} widget${n === 1 ? '' : 's'} selected` + (g('note') ? ', plus an unsaved note' : '') + (p ? `. Publishing is ${p} of 3 steps in${p === 2 && role() !== 'owner' ? ', and the last step needs the owner' : ''}` : '') + '.';
+            }
+            function fmt(k, x) {
+                if (k === 'stage') {
+                    return 'to ' + STG[x];
+                }
+                if (k === 'pub') {
+                    return x ? '(“' + PUB[x - 1] + '” done)' : '';
+                }
+                if (k.startsWith('w.')) {
+                    return x ? 'on' : 'off';
+                }
+                if (k === 'nav') {
+                    return 'to ' + x;
+                }
+                if (k === 'growth') {
+                    return 'to ' + x + '%';
+                }
+                if (k === 'accent') {
+                    return '';
+                }
+                return '“' + String(x).slice(0, 26) + '”';
+            }
+            function edit(k, x) {
+                if (!can() || J(g(k)) === J(x)) {
+                    return;
+                }
+                const f = ST.fields[k];
+                last = E.next(last, ST.sess.dev);
+                ST.pend[k] = { x, hlc: last, base: ST.pend[k] ? ST.pend[k].base : (f ? f.hlc : '') };
+                save();
+                draw();
+                clearTimeout(ft);
+                ft = setTimeout(flush, 500);
+            }
+            async function flush() {
+                if (!conn || sim || !Object.keys(ST.pend).length) {
+                    return;
+                }
+                const sent = Object.entries(ST.pend).map(([k, v]) => ({ k, ...v }));
+                try {
+                    const r = await api('/api/push', { changes: sent });
+                    sent.forEach(c => {
+                        if (ST.pend[c.k] && ST.pend[c.k].hlc === c.hlc) {
+                            delete ST.pend[c.k];
+                        }
+                    });
+                    absorb(r.fields);
+                    ST.conf.push(...r.conflicts);
+                    if (r.denied.length) {
+                        toast = r.denied[0].why;
+                        setTimeout(() => {
+                            toast = '';
+                            draw();
+                        }, 4000);
+                    }
+                    save();
+                    draw();
+                }
+                catch (e) {
+                    if (e.status === 401) {
+                        return leave();
+                    }
+                    setConn(false);
+                }
+            }
+            async function connect() {
+                if (!ST.sess || sim) {
+                    return;
+                }
+                try {
+                    const s = await api('/api/state');
+                    conn = true;
+                    devices = s.devices;
+                    hist = s.hist;
+                    codes = s.codes;
+                    absorb(s.fields);
+                    if (first) {
+                        first = false;
+                        const n = s.since.length,
+                            w = [...new Set(s.since.map(h => nameOf(h.by)))].join(' and '),
+                            q = Object.keys(ST.pend).length;
+                        ST.banner = {
+                            k: 'info', t: `Welcome back. ${n ? `While you were away (${ago(s.lastSeen)}), ${n} change${n > 1 ? 's' : ''} came in from ${w}. ` : ''}${desc()}${q ? ` ${q} edit${q > 1 ? 's' : ''} made offline are syncing now.` : ''}`
+                        };
+                    }
+                    openES();
+                    await flush();
+                    save();
+                    draw();
+                }
+                catch (e) {
+                    if (e.status === 401) {
+                        return leave();
+                    }
+                    setConn(false);
+                }
+            }
+            function openES() {
+                closeES();
+                ES = new EventSource('/api/events?token=' + ST.sess.token);
+                ES.onmessage = m => {
+                    const d = JSON.parse(m.data);
+                    if (d.type === 'change') {
+                        absorb(d.fields);
+                        hist = d.hist.concat(hist).slice(0, 30);
+                    }
+                    if (d.type === 'devices') {
+                        devices = d.devices;
+                    }
+                    draw();
+                };
+                ES.onerror = () => setConn(false);
+            }
+            function closeES() {
+                if (ES) {
+                    ES.close();
+                    ES = null;
+                }
+            }
+            function setConn(v) {
+                conn = v;
+                if (!v) {
+                    closeES();
+                    clearTimeout(rt);
+                    rt = setTimeout(connect, 3000);
+                }
+                draw();
+            }
+            function leave() {
+                closeES();
+                ST = { sess: null, fields: {}, pend: {}, conf: [], banner: null };
+                save();
+                conn = false;
+                draw();
+            }
+            async function enter(path, b) {
+                try {
+                    const s = await api(path, b);
+                    ST = { sess: s, fields: {}, pend: {}, conf: [], banner: null };
+                    first = false;
+                    save();
+                    await connect();
+                }
+                catch (e) {
+                    toast = e.message;
+                    draw();
+                }
+            }
+            function joinView() {
+                return `<p class="sub">
+                    <a href="/" style="color:var(--acc)">Back to StateSync home</a>
+                    </p>
+                    <h1 style="font-size:clamp(28px,4vw,40px)">Start or join a workspace</h1>
+                    <p class="sub">Create one on this device, then join it from a second browser or a phone with the code it gives you.</p>${toast ? `<div class="ban">${esc(toast)}</div>` : ''}
+            <div class="join"><section class="card"><h2>Start a workspace</h2><label>Name this device<input type="text" id="n1" value="Laptop A"></label><button class="pri" data-a="create">Create workspace</button></section>
+            <section class="card">
+                <h2>Join with a code</h2>
+                <label>Name this device<input type="text" id="n2" value="Tablet B">
+                </label>
+                <label>Code from the owner<input type="text" id="jc" placeholder="6-character code">
+                </label>
+                <button class="pri" data-a="join">Join workspace</button>
+                </section>
+                </div>`;
+            }
+            function main() {
+                const r = role(),
+                    ro = !can(),
+                    pc = Object.keys(ST.pend).length,
+                    nav = g('nav'),
+                    st = g('stage'),
+                    gr = g('growth'),
+                    proj = (48.2 * (1 + gr / 100)).toFixed(1),
+                    ws = Object.keys(E.WIDGETS).filter(w => g('w.' + w)),
+                    d = ro ? 'disabled' : '';
+                const s = sim ? ['off', 'Offline (simulated)'] : conn ? ['', 'Connected'] : ['q', 'Reconnecting…'];
+                let h = `<div class="bar">
+                    <div class="cloud">
+                    <span class="dot ${s[0]}">
+                    </span>
+                    <b>${s[1]}</b>
+                    </div>
+                    <span class="pill">${ST.sess.name} · ${r}</span>
+                    <label class="sw">
+                    <input type="checkbox" data-a="sim" ${sim ? 'checked' : ''}>
+                    <i>
+                    </i>
+                    <span>Simulate no connection</span>
+                    </label>
+                    <button class="ghost" data-a="leave">Leave workspace</button>
+                    </div>
+                    <div class="main">
+                    <div class="dev">
+                    <div class="dh">
+                    <h2 class="title">Dashboard builder</h2>
+                    <small>${pc ? pc + ' unsynced' : 'in sync'}</small>
+                    </div>
+                    <div class="db">
+                    <fieldset ${d}>`;
+                if (toast) {
+                    h += `<div class="ban"><span>${esc(toast)}</span></div>`;
+                }
+                if (ro) {
+                    h += `<div class="ban"><span>You joined as a viewer, so everything here is read-only.</span></div>`;
+                }
+                if (ST.banner) {
+                    h += `<div class="ban ${ST.banner.k}">
+                        <span>${esc(ST.banner.t)}</span>
+                        <button type="button" data-a="ban" aria-label="Dismiss">✕</button>
+                        </div>`;
+                }
+                ST.conf.forEach((c, n) => {
+                    h += `<div class="conf">
+                        <b>Edit conflict on ${E.label(c.k)}</b>
+                        <p>This device: <code>${esc(J(c.mine))}</code>
+                        <br>${esc(nameOf(c.by))}: <code>${esc(J(c.theirs))}</code>
+                        </p>
+                        <p>Kept ${c.kept === 'mine' ? 'yours' : 'theirs'}, because it was edited later.</p>
+                        <button type="button" data-a="flip" data-i="${n}">Use ${c.kept === 'mine' ? 'theirs' : 'yours'} instead</button>
+                        <button type="button" class="ghost" data-a="ok" data-i="${n}">Keep it</button>
+                        </div>`;
+                });
+                h += `<div class="tabs">${['design', 'preview'].map(t => `<button type="button" class="${nav === t ? 'on' : ''}" data-a="nav" data-v="${t}">${t === 'design' ? 'Design' : 'Preview'}</button>`).join('')}</div>`;
+                if (nav === 'preview') {
+                    h += `<div class="prev" style="--a:${g('accent')}">
+                        <h4>${esc(g('title'))}</h4>
+                        <small>Source: ${esc(g('source'))}</small>
+                        <div class="tiles">${ws.map(w => `<div class="tile"><span>${E.WIDGETS[w][0]}</span><b>${E.WIDGETS[w][1]}</b></div>`).join('')}<div class="tile">
+                        <span>Next quarter</span>
+                        <b>₹${proj}L</b>
+                        </div>
+                        </div>
+                        </div>`;
+                }
+                else {
+                    h += `<div class="steps">${STG.map((x, n) => `<button type="button" class="${n === st ? 'on' : n < st ? 'done' : ''}" data-a="stage" data-v="${n}"><i>${n < st ? '✓' : n + 1}</i>${x}</button>`).join('')}</div>`;
+                    if (st === 0) {
+                        h += `<label>Dashboard title<input type="text" id="f-title" data-k="title" value="${esc(g('title'))}">
+                            </label>
+                            <label>Data source<select id="f-source" data-k="source">${['Stripe export', 'Postgres orders table', 'Google Sheet'].map(o => `<option ${o === g('source') ? 'selected' : ''}>${o}</option>`).join('')}</select>
+                            </label>`;
+                    }
+                    if (st === 1) {
+                        h += `<div>Pick the widgets for the dashboard</div>
+                            <div class="chips">${Object.keys(E.WIDGETS).map(w => `<button type="button" class="${g('w.' + w) ? 'on' : ''}" data-a="w" data-v="${w}">${E.WIDGETS[w][0]}</button>`).join('')}</div>`;
+                    }
+                    if (st === 2) {
+                        h += `<div>Accent colour</div>
+                            <div class="sws">${COL.map(c => `<button type="button" class="${g('accent') === c ? 'on' : ''}" style="background:${c}" data-a="acc" data-v="${c}" aria-label="Accent ${c}"></button>`).join('')}</div>
+                            <label>Growth assumption: ${gr}%<input type="range" id="f-growth" data-k="growth" min="-10" max="40" value="${gr}">
+                            </label>
+                            <div class="calc">Scratch calculation: next quarter ≈ <b>₹${proj}L</b>
+                            </div>`;
+                    }
+                    if (st === 3) {
+                        const p = g('pub');
+                        h += `<div class="pub">${PUB.map((x, n) => {
+                            const lock = n === 2 && r !== 'owner';
+                            return `<div class="${n < p ? 'd' : ''}">
+                                <span>${x}${lock && n === p ? ' <small>(owner only)</small>' : ''}</span>${n < p ? '<small>Done</small>' : n === p ? `<button type="button" class="pri" data-a="pub" ${lock ? 'disabled' : ''}>${lock ? 'Waiting for owner' : 'Run this step'}</button>` : '<small>Waiting</small>'}</div>`;
+                        }).join('')}</div>`;
+                    }
+                    h += `<label>Scratch note <em>(unsaved draft, it follows you between devices)</em>
+                        <textarea id="f-note" data-k="note" rows="2" placeholder="Type something, then open another device">${esc(g('note'))}</textarea>
+                        </label>`;
+                }
+                h += `</fieldset>
+                    <div class="foot">
+                    <span class="dot ${sim || !conn ? (sim ? 'off' : 'q') : pc ? 'q' : ''}">
+                    </span>${sim ? `No connection. ${pc} edit${pc === 1 ? '' : 's'} queued on this device.` : !conn ? 'Trying to reach the server. Your edits are safe locally.' : pc ? 'Syncing…' : 'Everything is synced.'}</div>
+                    </div>
+                    </div>`;
+                h += `<div class="side">
+                    <section class="card">
+                    <h2>Devices</h2>${devices.map(x => `<div class="dv"><span class="dot ${x.online ? '' : 'off'}" style="margin:0"></span><b>${esc(x.name)}${x.id === ST.sess.dev ? ' (this one)' : ''}</b><span>${x.role}, ${x.online ? 'online' : ago(x.seen)}</span></div>`).join('') || '<span class="pill">Loading…</span>'}</section>`;
+                if (codes) {
+                    h += `<section class="card">
+                        <h2>Invite a device</h2>
+                        <p style="margin:0 0 8px;color:var(--mute)">Open this site on another device and enter a code.</p>
+                        <div class="dv">
+                        <b>Editor</b>
+                        <span class="code">${codes.editor}</span>
+                        </div>
+                        <div class="dv">
+                        <b>Viewer</b>
+                        <span class="code">${codes.viewer}</span>
+                        </div>
+                        </section>`;
+                }
+                h += `<section class="card">
+                    <h2>Activity</h2>
+                    <div class="log">${hist.slice(0, 8).map(x => `<div><time>${ago(x.t)}</time><span><b>${esc(nameOf(x.by))}</b> set ${E.label(x.k)} ${esc(fmt(x.k, x.x))}</span></div>`).join('') || '<span class="pill">No edits yet</span>'}</div>
+                    </section>
+                    </div>
+                    </div>`;
+                return h;
+            }
+            function draw() {
+                const a = document.activeElement, fid = a && a.id, ss = a && a.selectionStart;
+                $('#app').innerHTML = ST.sess ? main() : joinView();
+                if (fid) {
+                    const n = document.getElementById(fid);
+                    if (n) {
+                        n.focus();
+                        try {
+                            n.setSelectionRange(ss, ss);
+                        }
+                        catch (e) {
+                        }
+                    }
+                }
+            }
+            $('#app').addEventListener('click', e => {
+                const b = e.target.closest('button[data-a]');
+                if (!b) {
+                    return;
+                }
+                const a = b.dataset.a, v = b.dataset.v, i = +b.dataset.i;
+                if (a === 'create') {
+                    enter('/api/space', { name: $('#n1').value });
+                }
+                else if (a === 'join') {
+                    enter('/api/join', { name: $('#n2').value, code: $('#jc').value });
+                }
+                else if (a === 'leave') {
+                    leave();
+                }
+                else if (a === 'ban') {
+                    ST.banner = null;
+                    save();
+                    draw();
+                }
+                else if (a === 'ok') {
+                    ST.conf.splice(i, 1);
+                    save();
+                    draw();
+                }
+                else if (a === 'flip') {
+                    const c = ST.conf.splice(i, 1)[0];
+                    edit(c.k, c.kept === 'mine' ? c.theirs : c.mine);
+                }
+                else if (a === 'nav') {
+                    edit('nav', v);
+                }
+                else if (a === 'stage') {
+                    edit('stage', +v);
+                }
+                else if (a === 'w') {
+                    edit('w.' + v, !g('w.' + v));
+                }
+                else if (a === 'acc') {
+                    edit('accent', v);
+                }
+                else if (a === 'pub') {
+                    const p = g('pub');
+                    if (p === 2 && role() !== 'owner') {
+                        return;
+                    }
+                    edit('pub', p + 1);
+                }
+            });
+            $('#app').addEventListener('input', e => {
+                const t = e.target;
+                if (t.dataset.a === 'sim') {
+                    sim = t.checked;
+                    if (sim) {
+                        closeES();
+                        conn = false;
+                        draw();
+                    }
+                    else {
+                        connect();
+                    }
+                    return;
+                }
+                if (t.dataset.k) {
+                    edit(t.dataset.k, t.type === 'range' ? +t.value : t.value);
+                }
+            });
+            addEventListener('online', connect);
+            addEventListener('offline', () => setConn(false));
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('/sw.js').catch(() => {
+                });
+            }
+            draw();
+            connect();
+
+        </script>
+</body>
+</html>
