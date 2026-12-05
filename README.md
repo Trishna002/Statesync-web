@@ -119,6 +119,6 @@ Settings (optional environment variables): `PORT` (default 3000) and `DATA_FILE`
 - Data lives in one JSON file. On a free host it resets when the service restarts or redeploys. A database such as PostgreSQL is the next step for real use.
 - Joining is by code and has no user accounts or login.
 
-## Third-party tools and AI disclosure
+## Third-party tools 
 
-The app uses only the Node.js standard library and Google Fonts. I used an AI assistant (Claude by Anthropic) while building it, mainly for writing and formatting code. I reviewed and tested the result and can explain how each part works.
+The app uses only the Node.js standard library and Google Fonts. I reviewed and tested the result and can explain how each part works.
