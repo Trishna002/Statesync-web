@@ -177,19 +177,19 @@
             padding: 6px 12px;
         }
 
-        button: hover {
+        button:hover {
             border-color: var(--acc);
         }
 
-        button: disabled {
+        button:disabled {
             opacity: .45;
             cursor: not-allowed;
         }
 
-        button: focus-visible,
-        input: focus-visible,
-        select: focus-visible,
-        textarea: focus-visible {
+        button:focus-visible,
+        input:focus-visible,
+        select:focus-visible,
+        textarea:focus-visible {
             outline: 2px solid var(--acc);
             outline-offset: 2px;
         }
@@ -874,8 +874,13 @@
                         const n = s.since.length,
                             w = [...new Set(s.since.map(h => nameOf(h.by)))].join(' and '),
                             q = Object.keys(ST.pend).length;
-                        ST.banner = {
-                            k: 'info', t: `Welcome back. ${n ? `While you were away (${ago(s.lastSeen)}), ${n} change${n > 1 ? 's' : ''} came in from ${w}. ` : ''}${desc()}${q ? ` ${q} edit${q > 1 ? 's' : ''} made offline are syncing now.` : ''}`
+                        if (joinBanner) {
+                            joinBanner = false;
+                            const lastEdit = Object.values(s.fields).filter(f => f.by !== 'sys').sort((x, y) => x.hlc < y.hlc ? 1 : -1)[0];
+                            ST.banner = { k: 'info', t: `Picked up from ${lastEdit ? nameOf(lastEdit.by) : 'another device'}. ${desc()}` };
+                        }
+                        else ST.banner = {
+                            k: 'info', t: `Welcome back. ${n ? `While you were away (${ago(s.lastSeen)}), ${n} change${n > 1 ? 's' : ''} came in from ${w}. ` : ''}${desc()}${q ? ` ${q} edit${q > 1 ? 's' : ''} made offline ${q > 1 ? 'are' : 'is'} syncing now.` : ''}`
                         };
                     }
                     openES();
@@ -928,11 +933,13 @@
                 conn = false;
                 draw();
             }
+            let joinBanner = false;
             async function enter(path, b) {
                 try {
                     const s = await api(path, b);
                     ST = { sess: s, fields: {}, pend: {}, conf: [], banner: null };
-                    first = false;
+                    first = path === '/api/join';
+                    joinBanner = first;
                     save();
                     await connect();
                 }
